@@ -1,0 +1,7 @@
+{
+  "hud.restore-evicted": "Tool Rack was turned off. {{count}} item(s) at the end of your backpack were moved to the Lost and Found at the Mayor's Manor to make room for your tools.",
+  "gmcm.enabled.name": "Enable Tool Rack",
+  "gmcm.enabled.tooltip": "When turned off, all stored tools return to your backpack. If the backpack is full, the last items are moved to the Lost and Found at the Mayor's Manor.",
+  "gmcm.key.name": "Quick switch key",
+  "gmcm.key.tooltip": "Press to switch to the next tool stored in the toolbar."
+}

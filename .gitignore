@@ -1,0 +1,19 @@
+# Build outputs
+**/bin/
+**/obj/
+*.user
+*.suo
+.vs/
+
+# Packaging output
+dist/
+*.zip
+
+# Local toolchain / decompiled game reference (not part of the mod)
+.tools/
+.workbuddy/
+.browser/
+.publish/
+
+# Local runtime config
+ToolRack/config.json
