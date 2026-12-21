@@ -2,6 +2,11 @@
 
 星露谷物语 1.6 / SMAPI 4 模组。把锄头、镐、斧头、水壶、镰刀、鱼竿、淘金盘、剪刀、挤奶桶等工具收进一个“工具栏”，背包里只保留**一个紫色的工具格**显示当前正在用的那把工具，其余工具不再占格子。切换工具时点开工具栏选一把即可。
 
+**下载安装**
+
+- Nexus Mods：[Tool Rack — Stardew Valley #57440](https://www.nexusmods.com/stardewvalley/mods/57440)
+- GitHub Releases：[v1.1.0（ToolRack-1.1.0.zip）](https://github.com/condaThinker/Stardew-Valley-ToolRack/releases/tag/v1.1.0)
+
 ![Tool Rack 游戏内截图：背包里只保留紫色工具格，左侧是展开的纵向工具栏](docs/screenshots/inventory-toolbar.png)
 
 **截图说明**
