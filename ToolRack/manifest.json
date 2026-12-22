@@ -1,7 +1,7 @@
 {
   "Name": "Tool Rack",
   "Author": "WorkBuddy",
-  "Version": "1.1.0",
+  "Version": "1.1.1",
   "Description": "把工具收进工具栏，只留一个紫色工具格在背包里；工具格跟随当前工具位置，可自由与物品交换、Tab 正常换行；点工具格展开纵向工具栏切换，支持快捷键、箱子存取、Clint 升级，并自动兼容 FarmQueue 的自动换工具。",
   "UniqueID": "WorkBuddy.ToolRack",
   "EntryDll": "ToolRack.dll",

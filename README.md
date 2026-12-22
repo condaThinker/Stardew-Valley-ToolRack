@@ -5,7 +5,7 @@
 **下载安装**
 
 - Nexus Mods：[Tool Rack — Stardew Valley #57440](https://www.nexusmods.com/stardewvalley/mods/57440)
-- GitHub Releases：[v1.1.0（ToolRack-1.1.0.zip）](https://github.com/condaThinker/Stardew-Valley-ToolRack/releases/tag/v1.1.0)
+- GitHub Releases：[v1.1.1（ToolRack-1.1.1.zip）](https://github.com/condaThinker/Stardew-Valley-ToolRack/releases/tag/v1.1.1)
 
 ![Tool Rack 游戏内截图：背包里只保留紫色工具格，左侧是展开的纵向工具栏](docs/screenshots/inventory-toolbar.png)
 
@@ -97,6 +97,11 @@
 3. **直接删除模组文件夹**：游戏不加载模组就没有任何代码能执行“归还”，此时工具不会丢——它们仍在存档的 `modData` 里，重新装回模组读档即可恢复原样。但没装模组期间这些工具用不了，所以**推荐先在游戏里关闭模组再删除**。
 4. **数据读不出来时**（损坏、版本不兼容）：模组会拒绝覆盖存档里的原始字符串，只在日志里报错；不清数据、不改背包，方便恢复或回滚版本。
 
+## 更新记录
+
+- **v1.1.1**：修复原版每天开始 / 读档时 `Game1.fixProblems()` 的丢失工具检测看不到工具栏里的工具，误以为斧头、镐、锄头、水壶（或镰刀）丢失并往镇长家失物招领处补发复制品的问题。现在检测存储物品时会把工具栏里的工具一起算进去；已补发的旧复制品不会自动删除，可自行处理。
+- **v1.1.0**：紫色工具格不再固定 0 号格；工具可自由与物品交换位置；Tab 换行恢复正常；去掉设置里的 FarmQueue 选项，改为自动探测兼容。
+
 ## 已知限制
 
 - 以单人存档为主。多人模式下只处理本机玩家的背包，未测试联机同步。
@@ -131,6 +136,7 @@ ToolRack/
   Patches/InventoryPagePatches.cs   背包页点击 / 悬停
   Patches/InventoryAddPatches.cs    背包满时新工具直接进工具栏、Clint 交还升级工具放行
   Patches/UpgradePatches.cs         Clint 升级
+  Patches/MissingToolPatches.cs     让原版丢失工具检测把工具栏里的工具算进去
   Patches/FarmQueueCompat.cs        FarmQueue 兼容（自动探测）
   Integrations/GmcmIntegration.cs   GMCM 配置页
   i18n/default.json, zh.json

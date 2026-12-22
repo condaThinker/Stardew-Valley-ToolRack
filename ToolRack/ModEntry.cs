@@ -33,6 +33,7 @@ public sealed class ModEntry : Mod
         Patches.InventoryPagePatches.Apply(Harmony);
         Patches.InventoryAddPatches.Apply(Harmony);
         Patches.UpgradePatches.Apply(Harmony);
+        Patches.MissingToolPatches.Apply(Harmony);
 
         helper.ConsoleCommands.Add("tr_status", "查看工具栏当前状态。", OnCommandStatus);
         helper.ConsoleCommands.Add("tr_toggle", "开关 Tool Rack：tr_toggle [on|off]。", OnCommandToggle);

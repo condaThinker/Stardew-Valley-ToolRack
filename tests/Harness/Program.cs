@@ -128,6 +128,8 @@ internal static class Program
         CheckMethod(typeof(Farmer), "addItemToInventory", new[] { typeof(Item) }, new[] { "item" });
         CheckMethod(typeof(Farmer), "freeSpotsInInventory", Array.Empty<Type>(), Array.Empty<string>());
         CheckMethod(typeof(Farmer), "OnItemReceived", new[] { typeof(Item), typeof(int), typeof(Item), typeof(bool) }, new[] { "item" });
+        CheckMethod(typeof(Game1), "fixProblems", Array.Empty<Type>(), Array.Empty<string>());
+        CheckMethod(typeof(Utility), "iterateChestsAndStorage", new[] { typeof(Action<Item>) }, new[] { "action" });
 
         Console.WriteLine("== patch target methods exist on ToolRack patch classes ==");
         CheckPatchMethod(typeof(ToolRack.Patches.InventoryMenuPatches), "DrawPostfix");
@@ -143,6 +145,10 @@ internal static class Program
         CheckPatchMethod(typeof(ToolRack.Patches.FarmQueueCompat), "HasHarvestToolInInventoryPrefix");
         CheckPatchMethod(typeof(ToolRack.Patches.InventoryAddPatches), "AddItemToInventoryPrefix");
         CheckPatchMethod(typeof(ToolRack.Patches.InventoryAddPatches), "FreeSpotsPostfix");
+        CheckPatchMethod(typeof(ToolRack.Patches.MissingToolPatches), "FixProblemsPrefix");
+        CheckPatchMethod(typeof(ToolRack.Patches.MissingToolPatches), "FixProblemsPostfix");
+        CheckPatchMethod(typeof(ToolRack.Patches.MissingToolPatches), "FixProblemsFinalizer");
+        CheckPatchMethod(typeof(ToolRack.Patches.MissingToolPatches), "IterateChestsAndStoragePrefix");
 
         // ---------- 4. FarmQueue 目标方法 ----------
         Console.WriteLine("== FarmQueue targets ==");
