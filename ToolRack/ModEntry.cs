@@ -25,8 +25,11 @@ public sealed class ModEntry : Mod
         helper.Events.GameLoop.GameLaunched += (_, _) => OnGameLaunched();
         helper.Events.GameLoop.SaveLoaded += (_, _) => OnSaveLoaded();
         helper.Events.GameLoop.Saving += (_, _) => OnSaving();
-        helper.Events.GameLoop.ReturnedToTitle += (_, _) => State = null;
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => OnReturnedToTitle();
         helper.Events.GameLoop.UpdateTicked += (_, _) => OnUpdateTicked();
+        helper.Events.Display.RenderedHud += (_, e) => ToolWheel.Draw(e.SpriteBatch);
+        helper.Events.Input.ButtonPressed += (_, e) => ToolWheel.OnButtonPressed(e);
+        helper.Events.Input.ButtonReleased += (_, e) => ToolWheel.OnButtonReleased(e);
 
         Harmony = new Harmony(ModManifest.UniqueID);
         Patches.InventoryMenuPatches.Apply(Harmony);
@@ -57,6 +60,7 @@ public sealed class ModEntry : Mod
 
     private void OnSaveLoaded()
     {
+        ToolWheel.Reset(true);
         var player = Game1.player;
         if (player == null) return;
 
@@ -79,8 +83,15 @@ public sealed class ModEntry : Mod
         State.Persist(player);
     }
 
+    private void OnReturnedToTitle()
+    {
+        ToolWheel.Reset(true);
+        State = null;
+    }
+
     private void OnSaving()
     {
+        ToolWheel.Reset(true);
         if (State == null || State.LoadFailed || Game1.player == null) return;
         if (!Config.Enabled) return;
         State.Reconcile(Game1.player);
@@ -94,6 +105,7 @@ public sealed class ModEntry : Mod
         // 配置被外部改掉（GMCM 的“重置”按钮不会走 SetEnabled）：这里兜底处理关闭
         if (!Config.Enabled)
         {
+            ToolWheel.Reset(true);
             if (State != null) DoDisableRestore();
             return;
         }
@@ -113,11 +125,8 @@ public sealed class ModEntry : Mod
             LogThrottled("对齐背包与工具栏时出错：" + ex);
         }
 
-        // 快捷键：快速切到下一把工具（只在玩家自由行动时生效）
-        if (Context.IsPlayerFree && Config.SwitchKey.JustPressed())
-        {
-            State.CycleNext(Game1.player);
-        }
+        // 快捷键：单击选中当前工具格 / 长按打开工具轮盘
+        ToolWheel.Update();
     }
 
     private int _errorLogs;
@@ -146,6 +155,7 @@ public sealed class ModEntry : Mod
     /// <summary>关闭模组时归还工具：放不下的溢出物品送去镇长家的失物招领处。</summary>
     private void DoDisableRestore()
     {
+        ToolWheel.Reset(true);
         var player = Game1.player;
         if (State != null && !State.LoadFailed && player != null && Context.IsWorldReady)
         {

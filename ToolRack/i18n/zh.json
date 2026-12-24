@@ -2,6 +2,9 @@
   "hud.restore-evicted": "Tool Rack 已关闭：为给工具腾出格子，背包末尾的 {{count}} 件物品被送到了镇长家的失物招领处。",
   "gmcm.enabled.name": "启用 Tool Rack",
   "gmcm.enabled.tooltip": "关闭时，工具栏里收纳的工具会全部放回背包；背包放不下时，末尾的物品会被送到镇长家的失物招领处。",
-  "gmcm.key.name": "快速切换工具键",
-  "gmcm.key.tooltip": "按一次切换到工具栏里的下一把工具。"
+  "gmcm.key.name": "工具轮盘键",
+  "gmcm.key.tooltip": "单击选中当前工具格；长按在屏幕中心打开工具轮盘，把鼠标移出中心轮选工具，松开切换。长按期间按住左键拖动工具可以调整轮盘上的位置。",
+  "wheel.hint.move": "把鼠标移出中心，轮选工具",
+  "wheel.hint.release": "松开切换到这把工具",
+  "wheel.hint.drag": "松开左键交换位置"
 }

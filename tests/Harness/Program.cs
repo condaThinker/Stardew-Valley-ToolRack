@@ -150,6 +150,33 @@ internal static class Program
         CheckPatchMethod(typeof(ToolRack.Patches.MissingToolPatches), "FixProblemsFinalizer");
         CheckPatchMethod(typeof(ToolRack.Patches.MissingToolPatches), "IterateChestsAndStoragePrefix");
 
+        // ---------- 3b. 工具轮盘与轮盘顺序 ----------
+        Console.WriteLine("== tool wheel ==");
+        Check(typeof(ToolWheel).GetMethod("Update", BindingFlags.Static | BindingFlags.Public) != null, "ToolWheel.Update()");
+        Check(typeof(ToolWheel).GetMethod("Draw", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(Microsoft.Xna.Framework.Graphics.SpriteBatch) }, null) != null, "ToolWheel.Draw(SpriteBatch)");
+        Check(typeof(ToolWheel).GetMethod("OnButtonPressed", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(StardewModdingAPI.Events.ButtonPressedEventArgs) }, null) != null, "ToolWheel.OnButtonPressed(ButtonPressedEventArgs)");
+        Check(typeof(ToolWheel).GetMethod("Reset", BindingFlags.Static | BindingFlags.Public, null, new[] { typeof(bool) }, null) != null, "ToolWheel.Reset(bool)");
+        Check(ToolWheel.HitTest(4, new Vector2(0, -100), 100, 48) == 0, "wheel hit test: top = 0");
+        Check(ToolWheel.HitTest(4, new Vector2(100, 0), 100, 48) == 1, "wheel hit test: right = 1");
+        Check(ToolWheel.HitTest(4, new Vector2(0, 100), 100, 48) == 2, "wheel hit test: bottom = 2");
+        Check(ToolWheel.HitTest(4, new Vector2(-100, 0), 100, 48) == 3, "wheel hit test: left = 3");
+        Check(ToolWheel.HitTest(4, new Vector2(10, 10), 14.14f, 48) == -1, "wheel hit test: dead zone = -1");
+        Check(ToolWheel.HitTest(3, new Vector2(0, -100), 100, 48) == 0, "wheel hit test: 3 entries top = 0");
+        Check(ToolWheel.RadiusFor(19, 1920, 1080) >= 200f, "wheel radius for 19 tools grows");
+        CheckMethod(typeof(ToolRackState), "GetWheelTools", Type.EmptyTypes, Array.Empty<string>());
+        CheckMethod(typeof(ToolRackState), "WheelIndexOf", new[] { typeof(Tool) }, new[] { "tool" });
+        CheckMethod(typeof(ToolRackState), "SelectActiveSlot", new[] { typeof(Farmer) }, new[] { "player" });
+        CheckMethod(typeof(ToolRackState), "SwitchToWheelIndex", new[] { typeof(Farmer), typeof(int), typeof(bool), typeof(bool) }, new[] { "player", "wheelIndex", "selectSlot", "playSound" });
+        CheckMethod(typeof(ToolRackState), "SwapWheelSlots", new[] { typeof(Farmer), typeof(int), typeof(int) }, new[] { "player", "fromIndex", "toIndex" });
+        Check(typeof(ToolRackState).GetField("OrderDataKey") != null, "ToolRackState.OrderDataKey");
+        Check(typeof(Game1).GetMethod("getMouseX", new[] { typeof(bool) }) != null, "Game1.getMouseX(bool)");
+        Check(typeof(Game1).GetMethod("getMouseY", new[] { typeof(bool) }) != null, "Game1.getMouseY(bool)");
+        Check(typeof(Game1).GetMethod("getMousePositionRaw", Type.EmptyTypes) != null, "Game1.getMousePositionRaw()");
+        Check(typeof(Game1).GetMethod("setMousePositionRaw", new[] { typeof(int), typeof(int) }) != null, "Game1.setMousePositionRaw(int,int)");
+        Check(typeof(Game1).GetMethod("setMousePosition", new[] { typeof(int), typeof(int), typeof(bool) }) != null, "Game1.setMousePosition(int,int,bool)");
+        Check(typeof(Game1).GetMethod("playSound", new[] { typeof(string), typeof(int?) }) != null, "Game1.playSound(string,int?)");
+        Check(typeof(Utility).GetMethods().Any(m => m.Name == "drawTextWithShadow" && m.GetParameters().Length >= 5 && m.GetParameters()[1].ParameterType == typeof(string)), "Utility.drawTextWithShadow(string, ...)");
+
         // ---------- 4. FarmQueue 目标方法 ----------
         Console.WriteLine("== FarmQueue targets ==");
         try

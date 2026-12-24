@@ -2,6 +2,9 @@
   "hud.restore-evicted": "Tool Rack was turned off. {{count}} item(s) at the end of your backpack were moved to the Lost and Found at the Mayor's Manor to make room for your tools.",
   "gmcm.enabled.name": "Enable Tool Rack",
   "gmcm.enabled.tooltip": "When turned off, all stored tools return to your backpack. If the backpack is full, the last items are moved to the Lost and Found at the Mayor's Manor.",
-  "gmcm.key.name": "Quick switch key",
-  "gmcm.key.tooltip": "Press to switch to the next tool stored in the toolbar."
+  "gmcm.key.name": "Tool wheel key",
+  "gmcm.key.tooltip": "Tap to select the tool slot. Hold to open the tool wheel at the center of the screen, move the mouse outward to choose a tool, and release to switch. While holding, drag a tool with the left mouse button to rearrange the wheel.",
+  "wheel.hint.move": "Move the mouse outward to choose a tool",
+  "wheel.hint.release": "Release to switch to this tool",
+  "wheel.hint.drag": "Release the left button to swap positions"
 }

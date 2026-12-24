@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Menus;
@@ -13,6 +14,8 @@ namespace ToolRack;
 ///  - 当前工具（Active）就是背包里的一把工具，可以在任意格子（ActiveSlot）；工具在哪个格子，哪个格子就是紫色工具格。
 ///    工具可以被正常拖动、和其他物品交换位置，也会跟着原版 Tab 换行一起移动到别的行。
 ///  - 其余被收纳的工具放在 Stashed 里，不在 player.Items 中；只有 Stashed 会写进 modData。
+///  - 轮盘顺序由“Stashed + Active 插在 ActiveOrderIndex 处”组成，记作组合顺序。
+///    切换工具只改变哪一把是 Active，不改变工具在轮盘上的位置；拖动交换只改变轮盘顺序，不改变当前工具。
 ///  - 任何工具进入背包（箱子取出、邮件、购买、升级归来）都会被 Reconcile 收进工具栏。
 ///  - 任何工具离开背包（放进箱子、丢地上、交给 Clint 升级）就会被移出工具栏，下一把自动补位到它空出来的格子。
 /// </summary>
@@ -21,6 +24,7 @@ internal sealed class ToolRackState
     public const int HotbarColumns = 12;              // 快捷栏第一行的列数：Tab 换行也是按 12 格轮换
     public const int MaxStashed = 18;                 // 工具栏容量 = 2 列 × 9 行
     public const string ModDataKey = "WorkBuddy.ToolRack/rack";
+    public const string OrderDataKey = "WorkBuddy.ToolRack/order";
 
     /// <summary>工具栏里收纳的工具（不含当前工具）。</summary>
     public readonly List<Tool> Stashed = new();
@@ -31,6 +35,9 @@ internal sealed class ToolRackState
     /// <summary>当前工具上一次所在的格子；-1 表示还没定位。仅作缓存与“下一把工具优先补到这里”的参考。</summary>
     public int ActiveSlot = -1;
 
+    /// <summary>当前工具在“轮盘组合顺序”里的位置（0..Stashed.Count）。当前工具不在背包时保留它离开前的位置，用来稳定补位。</summary>
+    public int ActiveOrderIndex;
+
     /// <summary>modData 里的旧数据读不出来时置位：此时拒绝任何覆盖写，避免把玩家数据洗掉。</summary>
     public bool LoadFailed;
 
@@ -40,6 +47,7 @@ internal sealed class ToolRackState
     public int HoverIndex = -1;
 
     private string _persisted = "";
+    private string _persistedOrder = "";
     private bool _dirty;
     private bool _synced;   // 第一次对齐（刚读档 / 刚重新开启模组）时，背包里原有的多余工具按顺序收进工具栏，不抢“当前工具”的位置
 
@@ -50,6 +58,9 @@ internal sealed class ToolRackState
     public static ToolRackState Load(Farmer player)
     {
         var st = new ToolRackState();
+        if (player.modData.TryGetValue(OrderDataKey, out string orderRaw) && !string.IsNullOrWhiteSpace(orderRaw))
+            st._persistedOrder = orderRaw;
+
         if (player.modData.TryGetValue(ModDataKey, out string raw) && !string.IsNullOrWhiteSpace(raw))
         {
             st._persisted = raw;
@@ -68,6 +79,10 @@ internal sealed class ToolRackState
                 }
             }
         }
+
+        if (int.TryParse(st._persistedOrder, NumberStyles.Integer, CultureInfo.InvariantCulture, out int order))
+            st.ActiveOrderIndex = order;
+        st.ActiveOrderIndex = Math.Clamp(st.ActiveOrderIndex, 0, st.Stashed.Count);
         return st;
     }
 
@@ -76,10 +91,10 @@ internal sealed class ToolRackState
     {
         if (!_dirty) return true;
         if (LoadFailed) return false;
-        return WriteStashed(player, new List<Tool>(Stashed));
+        return WriteStashed(player, new List<Tool>(Stashed), ActiveOrderIndex);
     }
 
-    private bool WriteStashed(Farmer player, List<Tool> list)
+    private bool WriteStashed(Farmer player, List<Tool> list, int activeOrderIndex)
     {
         string xml = "";
         if (list.Count > 0)
@@ -91,6 +106,8 @@ internal sealed class ToolRackState
                 return false;
             }
         }
+
+        activeOrderIndex = Math.Clamp(activeOrderIndex, 0, list.Count);
 
         if (xml != _persisted)
         {
@@ -105,10 +122,56 @@ internal sealed class ToolRackState
             _persisted = xml;
         }
 
+        string orderStr = list.Count > 0 ? activeOrderIndex.ToString(CultureInfo.InvariantCulture) : "";
+        if (orderStr != _persistedOrder)
+        {
+            if (orderStr.Length == 0)
+            {
+                if (player.modData.ContainsKey(OrderDataKey)) player.modData.Remove(OrderDataKey);
+            }
+            else
+            {
+                player.modData[OrderDataKey] = orderStr;
+            }
+            _persistedOrder = orderStr;
+        }
+
         Stashed.Clear();
         Stashed.AddRange(list);
+        ActiveOrderIndex = list.Count > 0 ? activeOrderIndex : 0;
         _dirty = false;
         return true;
+    }
+
+    // ------------------------------------------------------------------ 轮盘顺序
+
+    /// <summary>轮盘上按位置排列的全部工具：Stashed 里在 ActiveOrderIndex 处插入当前工具。</summary>
+    public List<Tool> GetWheelTools()
+    {
+        var list = new List<Tool>(Stashed.Count + (Active != null ? 1 : 0));
+        int insertAt = Math.Clamp(ActiveOrderIndex, 0, Stashed.Count);
+        if (Active == null)
+        {
+            list.AddRange(Stashed);
+            return list;
+        }
+        for (int i = 0; i <= Stashed.Count; i++)
+        {
+            if (i == insertAt) list.Add(Active);
+            if (i < Stashed.Count) list.Add(Stashed[i]);
+        }
+        return list;
+    }
+
+    public int WheelIndexOf(Tool? tool)
+    {
+        if (tool == null) return -1;
+        var order = GetWheelTools();
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (ReferenceEquals(order[i], tool)) return i;
+        }
+        return -1;
     }
 
     // ------------------------------------------------------------------ 对齐状态
@@ -136,6 +199,7 @@ internal sealed class ToolRackState
         {
             Active = null;
             ActiveSlot = -1;
+            ActiveOrderIndex = 0;
             changed = true;
         }
 
@@ -154,7 +218,7 @@ internal sealed class ToolRackState
             else if (!ReferenceEquals(player.CursorSlotItem, Active))
             {
                 // 既不在背包也不在鼠标上：放进箱子 / 丢到地上 / 送垃圾桶 / 交给 Clint 升级
-                // ActiveSlot 保留原值，下一步优先用这个空位补下一把工具
+                // ActiveSlot 与 ActiveOrderIndex 保留原值，下一步优先用这个空位、这个轮盘位置补下一把工具
                 Active = null;
                 changed = true;
             }
@@ -185,6 +249,7 @@ internal sealed class ToolRackState
             {
                 Active = (Tool)items[pick];
                 ActiveSlot = pick;
+                ActiveOrderIndex = Math.Clamp(ActiveOrderIndex, 0, Stashed.Count);
                 changed = true;
             }
             else if (Stashed.Count > 0)
@@ -192,11 +257,14 @@ internal sealed class ToolRackState
                 int slot = FindFillSlot(player, items);
                 if (slot >= 0)
                 {
-                    Tool next = Stashed[0];
+                    // 用离开位置对应的那把补位，其余工具在轮盘上的位置保持不动
+                    int k = Math.Clamp(ActiveOrderIndex, 0, Stashed.Count - 1);
+                    Tool next = Stashed[k];
                     items[slot] = next;
-                    Stashed.RemoveAt(0);
+                    Stashed.RemoveAt(k);
                     Active = next;
                     ActiveSlot = slot;
+                    ActiveOrderIndex = k;
                     _dirty = true;
                     changed = true;
                 }
@@ -228,15 +296,19 @@ internal sealed class ToolRackState
                     continue;
                 }
 
-                // 运行中新拿到的工具：先预检“旧工具进工具栏”的序列化，序列化不了的工具就留在背包里，不冒险
-                var candidate = new List<Tool>(Stashed) { Active };
-                if (RackSerializer.TrySerialize(candidate, out _) is not { Length: > 0 }) continue;
+                // 运行中新拿到的工具：先预检序列化，序列化不了的工具就留在背包里，不冒险。
+                // 旧工具留在它原来的轮盘位置（插回 Stashed 的同位置），新工具排在轮盘末尾，其他工具位置不动。
+                int insertAt = Math.Clamp(ActiveOrderIndex, 0, Stashed.Count);
+                var nextStashed = new List<Tool>(Stashed);
+                nextStashed.Insert(insertAt, Active);
+                if (RackSerializer.TrySerialize(nextStashed, out _) is not { Length: > 0 }) continue;
 
                 int activeAt = ActiveSlot;
                 Tool old = Active;
-                items[activeAt] = tk;   // 新工具占住原来工具格
-                items[k] = null;        // 旧工具只留在 Stashed 里
-                Stashed.Add(old);
+                Stashed.Insert(insertAt, old);
+                ActiveOrderIndex = Stashed.Count;   // 新工具放在轮盘末尾
+                items[activeAt] = tk;               // 新工具占住原来工具格
+                items[k] = null;                    // 旧工具只留在 Stashed 里
                 Active = tk;
                 _dirty = true;
                 changed = true;
@@ -268,14 +340,15 @@ internal sealed class ToolRackState
         if (LoadFailed || player == null || tool == null || !RackRules.IsRackable(tool)) return false;
         if (Stashed.Count >= MaxStashed) return false;
 
-        // 背包里有当前工具：新工具顶替它成为当前工具，旧工具进工具栏
+        // 背包里有当前工具：新工具顶替它成为当前工具，旧工具留在原轮盘位置，新工具排到轮盘末尾
         if (Active != null)
         {
             int at = IndexOfRef(player.Items, Active);
             if (at >= 0)
             {
-                var next = new List<Tool>(Stashed) { Active };
-                if (!WriteStashed(player, next)) return false;
+                var next = new List<Tool>(Stashed);
+                next.Insert(Math.Clamp(ActiveOrderIndex, 0, next.Count), Active);
+                if (!WriteStashed(player, next, next.Count)) return false;
                 player.Items[at] = tool;
                 Active = tool;
                 ActiveSlot = at;
@@ -284,7 +357,8 @@ internal sealed class ToolRackState
         }
 
         // 没有当前工具（或当前工具正拿在鼠标上）：直接收进工具栏，等有空位时由 Reconcile 补上
-        return WriteStashed(player, new List<Tool>(Stashed) { tool });
+        var list = new List<Tool>(Stashed) { tool };
+        return WriteStashed(player, list, Math.Clamp(ActiveOrderIndex, 0, list.Count));
     }
 
     // ------------------------------------------------------------------ 切换
@@ -292,22 +366,10 @@ internal sealed class ToolRackState
     /// <summary>用外部模组指定的工具替换当前工具（不改 CurrentToolIndex、不放音效，由调用方处理）。</summary>
     public bool SwapInForExternal(Farmer player, Tool tool)
     {
-        if (Active == null || tool == null || !RackRules.IsRackable(tool)) return false;
-        int idx = Stashed.FindIndex(t => ReferenceEquals(t, tool));
+        if (Active == null || player == null || tool == null || !RackRules.IsRackable(tool)) return false;
+        int idx = WheelIndexOf(tool);
         if (idx < 0) return false;
-        int at = IndexOfRef(player.Items, Active);
-        if (at < 0) return false;   // 当前工具不在背包里（在鼠标上或已离开），不切换
-
-        Tool old = Active;
-        var next = new List<Tool>(Stashed);
-        next.RemoveAt(idx);
-        next.Add(old);
-        if (!WriteStashed(player, next)) return false;
-
-        player.Items[at] = tool;
-        Active = tool;
-        ActiveSlot = at;
-        return true;
+        return SwitchToWheelIndex(player, idx, selectSlot: false, playSound: false);
     }
 
     /// <summary>
@@ -335,11 +397,56 @@ internal sealed class ToolRackState
         return at < HotbarColumns;
     }
 
-    /// <summary>切换到工具栏里的某把工具（鼠标点工具栏、或快捷键循环用）。</summary>
-    public bool SwitchTo(Farmer player, Tool tool, bool selectSlot = true, bool playSound = true)
+    /// <summary>单击快捷键：把快捷栏选中格切到当前工具所在的格子（工具在第二/三行时先把那一行换到快捷栏）。</summary>
+    public bool SelectActiveSlot(Farmer player)
     {
-        if (Active == null || ReferenceEquals(Active, tool)) return false;
-        if (!SwapInForExternal(player, tool)) return false;
+        if (player == null || Active == null) return false;
+        if (IndexOfRef(player.Items, Active) < 0) return false;
+
+        bool changed = false;
+        int at = ActiveSlot;
+        if (at < 0 || at >= HotbarColumns || !ReferenceEquals(player.Items[at], Active))
+        {
+            BringActiveToHotbar(player);
+            at = ActiveSlot;
+            changed = true;
+        }
+        if (at < 0 || at >= HotbarColumns) return false;
+
+        if (player.CurrentToolIndex != at)
+        {
+            player.CurrentToolIndex = at;
+            changed = true;
+        }
+        if (changed) Game1.playSound("toolSwap");
+        return true;
+    }
+
+    /// <summary>切换到轮盘组合顺序里第 wheelIndex 个工具。轮盘上所有工具的位置保持不变。</summary>
+    public bool SwitchToWheelIndex(Farmer player, int wheelIndex, bool selectSlot = true, bool playSound = true)
+    {
+        if (player == null || Active == null) return false;
+        var order = GetWheelTools();
+        if (wheelIndex < 0 || wheelIndex >= order.Count) return false;
+
+        Tool target = order[wheelIndex];
+        if (ReferenceEquals(target, Active)) return false;
+
+        int at = IndexOfRef(player.Items, Active);
+        if (at < 0) return false;   // 当前工具不在背包里（在鼠标上或已离开），不切换
+
+        var nextStashed = new List<Tool>(order.Count - 1);
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (i != wheelIndex) nextStashed.Add(order[i]);
+        }
+
+        if (!WriteStashed(player, nextStashed, wheelIndex)) return false;
+
+        player.Items[at] = target;
+        Active = target;
+        ActiveSlot = at;
+
         if (selectSlot)
         {
             BringActiveToHotbar(player);
@@ -350,11 +457,43 @@ internal sealed class ToolRackState
         return true;
     }
 
-    /// <summary>快捷键：切到工具栏里排在最前面的那一把。</summary>
-    public bool CycleNext(Farmer player)
+    /// <summary>切换到工具栏里的某把工具（鼠标点工具栏、或快捷键用）。</summary>
+    public bool SwitchTo(Farmer player, Tool tool, bool selectSlot = true, bool playSound = true)
     {
-        if (Active == null || Stashed.Count == 0) return false;
-        return SwitchTo(player, Stashed[0]);
+        if (Active == null || tool == null || ReferenceEquals(Active, tool)) return false;
+        int idx = WheelIndexOf(tool);
+        if (idx < 0) return false;
+        return SwitchToWheelIndex(player, idx, selectSlot, playSound);
+    }
+
+    /// <summary>拖动轮盘上的工具：交换两个位置。不改变当前工具，只改变轮盘排列并持久化。</summary>
+    public bool SwapWheelSlots(Farmer player, int fromIndex, int toIndex)
+    {
+        if (player == null) return false;
+        var order = GetWheelTools();
+        if (fromIndex < 0 || toIndex < 0 || fromIndex >= order.Count || toIndex >= order.Count) return false;
+        if (fromIndex == toIndex) return false;
+
+        int activeIdx = Active != null ? Math.Clamp(ActiveOrderIndex, 0, order.Count - 1) : -1;
+        Tool tmp = order[fromIndex];
+        order[fromIndex] = order[toIndex];
+        order[toIndex] = tmp;
+
+        int newActiveIdx = activeIdx;
+        if (Active != null)
+        {
+            if (activeIdx == fromIndex) newActiveIdx = toIndex;
+            else if (activeIdx == toIndex) newActiveIdx = fromIndex;
+        }
+
+        var nextStashed = new List<Tool>(order.Count - (Active != null ? 1 : 0));
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (Active != null && i == newActiveIdx) continue;
+            nextStashed.Add(order[i]);
+        }
+        int orderForActive = Active != null ? newActiveIdx : Math.Clamp(ActiveOrderIndex, 0, nextStashed.Count);
+        return WriteStashed(player, nextStashed, orderForActive);
     }
 
     /// <summary>工具栏里是否有这把工具。</summary>
@@ -378,7 +517,10 @@ internal sealed class ToolRackState
         if (idx < 0) return false;
         var remaining = new List<Tool>(Stashed);
         remaining.RemoveAt(idx);
-        return WriteStashed(player, remaining);
+        int newOrder = ActiveOrderIndex;
+        if (idx < newOrder) newOrder--;
+        newOrder = Math.Clamp(newOrder, 0, remaining.Count);
+        return WriteStashed(player, remaining, newOrder);
     }
 
     // ------------------------------------------------------------------ 关闭模组时的归还
@@ -402,6 +544,7 @@ internal sealed class ToolRackState
         Stashed.Clear();
         Active = null;
         ActiveSlot = -1;
+        ActiveOrderIndex = 0;
         _dirty = false;
 
         int evicted = 0;
@@ -441,7 +584,9 @@ internal sealed class ToolRackState
         }
 
         if (player.modData.ContainsKey(ModDataKey)) player.modData.Remove(ModDataKey);
+        if (player.modData.ContainsKey(OrderDataKey)) player.modData.Remove(OrderDataKey);
         _persisted = "";
+        _persistedOrder = "";
         return evicted;
     }
 
