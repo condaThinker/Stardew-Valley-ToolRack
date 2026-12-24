@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -19,12 +20,22 @@ namespace ToolRack;
 /// </summary>
 internal static class ToolWheel
 {
-    public const int HoldDelayMs = 280;
+    public const int HoldDelayMs = 160;
     public const int SlotSize = 64;
     private const float DeadZoneMax = 48f;
     private const float MinRadius = 148f;
     private const float DiscPadding = 50f;
     private const float HoverAnimMs = 150f;
+
+    // 星露谷原版 UI 的木质 / 羊皮纸 / 金色配色（轮盘整体走这个色调，紫色只留给“当前工具”的小圆点）
+    private static readonly Color WoodOuter = new(92, 58, 34);
+    private static readonly Color WoodFace = new(150, 105, 62);
+    private static readonly Color WoodHub = new(84, 53, 30);
+    private static readonly Color WoodEdge = new(60, 37, 21);
+    private static readonly Color GoldRim = new(224, 180, 104);
+    private static readonly Color GoldBright = new(255, 226, 158);
+    private static readonly Color CreamText = new(255, 248, 226);
+    private static readonly Color HintText = new(244, 220, 176);
 
     private enum Phase { Idle, Holding, Open }
 
@@ -45,7 +56,6 @@ internal static class ToolWheel
     private static int _dragIndex = -1;
     private static int _dragTarget = -1;
     private static bool _mouseWasDown;
-    private static bool _mouseLeftDown;   // 用按钮事件自己记录，避免 Suppress 后读不到按键状态
 
     private static int _errorLogs;
 
@@ -78,15 +88,22 @@ internal static class ToolWheel
     /// <summary>轮盘/长按期间拦截鼠标左右键，避免误触使用当前工具。</summary>
     public static void OnButtonPressed(ButtonPressedEventArgs e)
     {
-        if (e.Button == SButton.MouseLeft) _mouseLeftDown = true;
         if (_phase == Phase.Idle) return;
         if (e.Button == SButton.MouseLeft || e.Button == SButton.MouseRight)
             ModEntry.Instance.Helper.Input.Suppress(e.Button);
     }
 
-    public static void OnButtonReleased(ButtonReleasedEventArgs e)
+    /// <summary>直接读系统鼠标左键状态：轮盘期间 SMAPI 会屏蔽左键，不能依赖它的事件标志。</summary>
+    private static bool IsLeftMouseDown()
     {
-        if (e.Button == SButton.MouseLeft) _mouseLeftDown = false;
+        try
+        {
+            return Mouse.GetState().LeftButton == ButtonState.Pressed;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>每帧（UpdateTicked）调用。</summary>
@@ -174,7 +191,7 @@ internal static class ToolWheel
         _dragging = false;
         _dragIndex = -1;
         _dragTarget = -1;
-        _mouseWasDown = _mouseLeftDown;
+        _mouseWasDown = IsLeftMouseDown();
         _phase = Phase.Open;
         Game1.playSound("toolSwap");
         return true;
@@ -196,7 +213,7 @@ internal static class ToolWheel
         Vector2 delta = mouse - _center;
         int hit = HitTest(n, delta, delta.Length(), deadZone);
 
-        bool mouseDown = _mouseLeftDown;
+        bool mouseDown = IsLeftMouseDown();
         bool justPressed = mouseDown && !_mouseWasDown;
 
         if (!_dragging)
@@ -289,17 +306,30 @@ internal static class ToolWheel
         _dragIndex = -1;
         _dragTarget = -1;
         _mouseWasDown = false;
-        _mouseLeftDown = false;
 
-        if (wasOpen && restoreMouse)
+        if (wasOpen)
         {
+            if (restoreMouse)
+            {
+                try
+                {
+                    Game1.setMousePositionRaw(_savedRaw.X, _savedRaw.Y);
+                }
+                catch (Exception ex)
+                {
+                    if (_errorLogs++ < 5) ModEntry.Instance?.Monitor.Log($"恢复鼠标位置失败：{ex.Message}", LogLevel.Trace);
+                }
+            }
+
+            // 轮盘期间玩家操控被暂停，恢复前把旧输入状态对齐到当前，避免恢复那一帧误判按键/鼠标按下或松开
             try
             {
-                Game1.setMousePositionRaw(_savedRaw.X, _savedRaw.Y);
+                Game1.oldKBState = Game1.input.GetKeyboardState();
+                Game1.oldMouseState = Game1.input.GetMouseState();
             }
-            catch (Exception ex)
+            catch
             {
-                if (_errorLogs++ < 5) ModEntry.Instance?.Monitor.Log($"恢复鼠标位置失败：{ex.Message}", LogLevel.Trace);
+                // 输入状态不可用时忽略
             }
         }
     }
@@ -384,20 +414,25 @@ internal static class ToolWheel
         Vector2 c = _center;
 
         // 1) 轻微压暗背景，把注意力集中到轮盘
-        b.Draw(Game1.staminaRect, new Rectangle(0, 0, _uiWidth, _uiHeight), new Color(8, 4, 20) * 0.32f);
+        b.Draw(Game1.staminaRect, new Rectangle(0, 0, _uiWidth, _uiHeight), new Color(12, 8, 4) * 0.30f);
 
-        // 2) 轮盘底盘与描边
-        DrawCircle(b, _discTex, c, discR, new Color(40, 18, 66) * 0.84f);
-        DrawCircle(b, _ringThinTex, c, discR, new Color(196, 142, 255) * 0.95f);
-        DrawCircle(b, _ringThinTex, c, deadZone, new Color(196, 142, 255) * 0.45f);
+        // 2) 木质轮盘底盘：投影、深色外沿、木面、金边
+        DrawCircle(b, _discTex, c + new Vector2(0f, 5f * slotScale), discR + 3f * slotScale, Color.Black * 0.30f);
+        DrawCircle(b, _discTex, c, discR, WoodOuter * 0.97f);
+        DrawCircle(b, _ringThinTex, c, discR, WoodEdge * 0.95f);
+        DrawCircle(b, _discTex, c, discR - 7f * slotScale, WoodFace * 0.95f);
+        DrawCircle(b, _ringThinTex, c, discR - 7f * slotScale, WoodEdge * 0.55f);
+        DrawCircle(b, _ringThinTex, c, discR * 0.78f, WoodEdge * 0.18f);
+        DrawCircle(b, _ringThinTex, c, discR * 0.60f, WoodEdge * 0.14f);
+        DrawCircle(b, _ringThinTex, c, deadZone + 3f * slotScale, GoldRim * 0.35f);
 
         // 3) 指向当前悬停条目的光带
         if (_hoverIndex >= 0 && _hoverIndex < n)
         {
             float ang = EntryAngle(_hoverIndex, n);
             Vector2 target = c + new Vector2(MathF.Cos(ang), MathF.Sin(ang)) * radius;
-            float linePulse = 0.55f + 0.25f * MathF.Sin((float)(now % 1000) / 140f);
-            DrawLine(b, c, target, 4f * slotScale, new Color(196, 142, 255) * linePulse);
+            float linePulse = 0.50f + 0.22f * MathF.Sin((float)(now % 1000) / 140f);
+            DrawLine(b, c, target, 4f * slotScale, GoldBright * linePulse);
         }
 
         float hoverAnimT = Math.Clamp((float)((now - _hoverChangedAtMs) / HoverAnimMs), 0f, 1f);
@@ -436,42 +471,41 @@ internal static class ToolWheel
             if (hovered)
             {
                 float glowR = tileBase * 0.68f + (5f + 4f * idlePulse) * slotScale;
-                DrawCircle(b, _discTex, center, glowR, new Color(196, 142, 255) * (0.24f + 0.10f * idlePulse));
-                DrawCircle(b, _ringThickTex, center, tileBase * 0.62f + 2f * slotScale, new Color(255, 255, 255) * 0.92f);
-                DrawCircle(b, _ringThickTex, center, tileBase * 0.70f, new Color(196, 142, 255) * (0.55f + 0.25f * idlePulse));
+                DrawCircle(b, _discTex, center, glowR, GoldBright * (0.26f + 0.12f * idlePulse));
+                DrawCircle(b, _ringThickTex, center, tileBase * 0.62f + 2f * slotScale, CreamText * 0.92f);
+                DrawCircle(b, _ringThickTex, center, tileBase * 0.70f, GoldBright * (0.55f + 0.25f * idlePulse));
             }
 
             if (isDragTarget)
             {
-                DrawCircle(b, _discTex, center, tileBase * 0.72f, new Color(255, 255, 255) * (0.16f + 0.12f * idlePulse));
-                DrawCircle(b, _ringThickTex, center, tileBase * 0.78f + 2f * idlePulse * slotScale, new Color(255, 255, 255) * 0.9f);
+                DrawCircle(b, _discTex, center, tileBase * 0.72f, GoldBright * (0.20f + 0.12f * idlePulse));
+                DrawCircle(b, _ringThickTex, center, tileBase * 0.78f + 2f * idlePulse * slotScale, CreamText * 0.9f);
             }
 
-            // 格子底
+            // 格子底（原版背包格子贴图；不再染成紫色，保持原版木质格子观感）
             Rectangle tileRect = CenteredRect(center, tileSize);
-            float tileAlpha = isDragSource ? 0.28f : 0.98f;
-            Color tileColor = isActive ? new Color(230, 212, 255) : Color.White;
-            if (hovered) tileColor = Color.Lerp(tileColor, Color.White, 0.35f);
+            float tileAlpha = isDragSource ? 0.30f : 1f;
+            Color tileColor = isActive ? new Color(255, 248, 228) : Color.White;
             tileColor *= tileAlpha;
             b.Draw(Game1.menuTexture, tileRect, menuSlotSrc, tileColor);
 
             if (isDragSource)
             {
                 // 拖动时原位置留一个暗淡的虚位
-                DrawCircle(b, _ringThinTex, center, tileBase * 0.55f, new Color(196, 142, 255) * (0.35f + 0.25f * idlePulse));
+                DrawCircle(b, _ringThinTex, center, tileBase * 0.55f, GoldRim * (0.35f + 0.20f * idlePulse));
                 continue;
             }
 
             // 工具图标（drawInMenu 以 location + (32,32) 为圆心，因此中心始终对齐格子）
             tool.drawInMenu(b, center - new Vector2(32f, 32f), scale, 1f, 0.9f, StackDrawType.Hide, Color.White, true);
 
-            // 当前工具：右上角紫色圆点 + 细紫边
+            // 当前工具：细金边 + 右上角紫色小圆点（与背包里的紫色工具格呼应）
             if (isActive)
             {
-                DrawCircle(b, _ringThinTex, center, tileBase * 0.56f, new Color(196, 142, 255) * 0.9f);
+                DrawCircle(b, _ringThinTex, center, tileBase * 0.56f, GoldBright * 0.9f);
                 Vector2 dot = center + new Vector2(tileSize * 0.32f, -tileSize * 0.32f);
-                DrawCircle(b, _discTex, dot, 8f * slotScale, new Color(255, 255, 255) * 0.95f);
-                DrawCircle(b, _discTex, dot, 5.5f * slotScale, new Color(196, 142, 255));
+                DrawCircle(b, _discTex, dot, 8f * slotScale, new Color(54, 26, 72) * 0.9f);
+                DrawCircle(b, _discTex, dot, 5.5f * slotScale, new Color(176, 124, 226));
             }
         }
 
@@ -482,17 +516,19 @@ internal static class ToolWheel
             Vector2 cursor = new(Game1.getMouseX(true), Game1.getMouseY(true));
             float gs = slotScale * 1.1f * (1f + 0.03f * idlePulse);
             float ghostSize = SlotSize * gs;
-            DrawCircle(b, _discTex, cursor, ghostSize * 0.62f, new Color(40, 18, 66) * 0.55f);
-            DrawCircle(b, _ringThickTex, cursor, ghostSize * 0.60f, new Color(255, 255, 255) * 0.9f);
-            b.Draw(Game1.menuTexture, CenteredRect(cursor, ghostSize), menuSlotSrc, Color.White * 0.96f);
+            DrawCircle(b, _discTex, cursor, ghostSize * 0.64f, Color.Black * 0.35f);
+            DrawCircle(b, _discTex, cursor, ghostSize * 0.60f, WoodOuter * 0.9f);
+            DrawCircle(b, _ringThickTex, cursor, ghostSize * 0.58f, GoldBright * 0.9f);
+            b.Draw(Game1.menuTexture, CenteredRect(cursor, ghostSize), menuSlotSrc, Color.White * 0.98f);
             dragTool.drawInMenu(b, cursor - new Vector2(32f, 32f), gs, 1f, 0.95f, StackDrawType.Hide, Color.White, true);
         }
 
-        // 6) 中心预览
+        // 6) 中心预览：木色圆台 + 金边
         Tool? preview = _hoverIndex >= 0 && _hoverIndex < n ? order[_hoverIndex] : st.Active;
         float hubR = deadZone;
-        DrawCircle(b, _discTex, c, hubR, new Color(22, 9, 40) * 0.92f);
-        DrawCircle(b, _ringThinTex, c, hubR, new Color(196, 142, 255) * 0.85f);
+        DrawCircle(b, _discTex, c, hubR + 3f * slotScale, WoodOuter * 0.96f);
+        DrawCircle(b, _discTex, c, hubR, WoodHub * 0.94f);
+        DrawCircle(b, _ringThinTex, c, hubR, GoldRim * 0.9f);
         if (preview != null)
         {
             float previewScale = slotScale * 0.88f * (1f + 0.06f * hoverEase * (_hoverIndex >= 0 ? 1f : 0f));
@@ -527,10 +563,10 @@ internal static class ToolWheel
         float maxTextY = _uiHeight - 50f;
         if (textY > maxTextY) textY = maxTextY;
         Utility.drawTextWithShadow(b, title, Game1.smallFont,
-            new Vector2(c.X - titleSize.X / 2f, textY), Color.White * 0.96f, titleScale);
+            new Vector2(c.X - titleSize.X / 2f, textY), CreamText * 0.98f, titleScale);
         Vector2 hintSize = Game1.smallFont.MeasureString(hint) * hintScale;
         Utility.drawTextWithShadow(b, hint, Game1.smallFont,
-            new Vector2(c.X - hintSize.X / 2f, textY + titleSize.Y + 1f), new Color(222, 208, 242) * 0.92f, hintScale);
+            new Vector2(c.X - hintSize.X / 2f, textY + titleSize.Y + 1f), HintText * 0.94f, hintScale);
     }
 
     private static string T(string key)

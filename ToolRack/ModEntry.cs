@@ -29,7 +29,6 @@ public sealed class ModEntry : Mod
         helper.Events.GameLoop.UpdateTicked += (_, _) => OnUpdateTicked();
         helper.Events.Display.RenderedHud += (_, e) => ToolWheel.Draw(e.SpriteBatch);
         helper.Events.Input.ButtonPressed += (_, e) => ToolWheel.OnButtonPressed(e);
-        helper.Events.Input.ButtonReleased += (_, e) => ToolWheel.OnButtonReleased(e);
 
         Harmony = new Harmony(ModManifest.UniqueID);
         Patches.InventoryMenuPatches.Apply(Harmony);
@@ -37,6 +36,7 @@ public sealed class ModEntry : Mod
         Patches.InventoryAddPatches.Apply(Harmony);
         Patches.UpgradePatches.Apply(Harmony);
         Patches.MissingToolPatches.Apply(Harmony);
+        Patches.WheelPausePatches.Apply(Harmony);
 
         helper.ConsoleCommands.Add("tr_status", "查看工具栏当前状态。", OnCommandStatus);
         helper.ConsoleCommands.Add("tr_toggle", "开关 Tool Rack：tr_toggle [on|off]。", OnCommandToggle);

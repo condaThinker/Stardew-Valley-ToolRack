@@ -397,28 +397,45 @@ internal sealed class ToolRackState
         return at < HotbarColumns;
     }
 
-    /// <summary>单击快捷键：把快捷栏选中格切到当前工具所在的格子（工具在第二/三行时先把那一行换到快捷栏）。</summary>
+    /// <summary>
+    /// 单击快捷键：
+    ///  - 快捷栏当前没选中工具格：把选中格切到当前工具所在的格子（工具在第二/三行时先把那一行换到快捷栏）；
+    ///  - 已经选中工具格：和点工具栏条目一样，切换到轮盘顺序里的下一把工具。
+    /// </summary>
     public bool SelectActiveSlot(Farmer player)
     {
         if (player == null || Active == null) return false;
         if (IndexOfRef(player.Items, Active) < 0) return false;
 
-        bool changed = false;
+        bool movedRow = false;
         int at = ActiveSlot;
         if (at < 0 || at >= HotbarColumns || !ReferenceEquals(player.Items[at], Active))
         {
             BringActiveToHotbar(player);
             at = ActiveSlot;
-            changed = true;
+            movedRow = true;
         }
         if (at < 0 || at >= HotbarColumns) return false;
 
-        if (player.CurrentToolIndex != at)
+        if (player.CurrentToolIndex == at)
         {
-            player.CurrentToolIndex = at;
-            changed = true;
+            // 已经在工具格上：这一次按键用来切换工具（刚把工具所在行换到快捷栏时不算，留给下一次点按）
+            if (movedRow)
+            {
+                Game1.playSound("toolSwap");
+                return true;
+            }
+
+            var order = GetWheelTools();
+            if (order.Count <= 1) return false;
+            int cur = WheelIndexOf(Active);
+            if (cur < 0) return false;
+            int next = (cur + 1) % order.Count;
+            return SwitchToWheelIndex(player, next, selectSlot: true, playSound: true);
         }
-        if (changed) Game1.playSound("toolSwap");
+
+        player.CurrentToolIndex = at;
+        Game1.playSound("toolSwap");
         return true;
     }
 

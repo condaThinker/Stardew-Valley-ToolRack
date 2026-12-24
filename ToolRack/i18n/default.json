@@ -3,7 +3,7 @@
   "gmcm.enabled.name": "Enable Tool Rack",
   "gmcm.enabled.tooltip": "When turned off, all stored tools return to your backpack. If the backpack is full, the last items are moved to the Lost and Found at the Mayor's Manor.",
   "gmcm.key.name": "Tool wheel key",
-  "gmcm.key.tooltip": "Tap to select the tool slot. Hold to open the tool wheel at the center of the screen, move the mouse outward to choose a tool, and release to switch. While holding, drag a tool with the left mouse button to rearrange the wheel.",
+  "gmcm.key.tooltip": "Tap to select the tool slot; tap again while it is selected to switch to the next tool. Hold to pause time in single-player and open the tool wheel at the center of the screen, move the mouse outward to choose a tool, and release to switch. While holding, drag a tool with the left mouse button to rearrange the wheel.",
   "wheel.hint.move": "Move the mouse outward to choose a tool",
   "wheel.hint.release": "Release to switch to this tool",
   "wheel.hint.drag": "Release the left button to swap positions"
