@@ -5,7 +5,7 @@
 **下载安装**
 
 - Nexus Mods：[Tool Rack — Stardew Valley #57440](https://www.nexusmods.com/stardewvalley/mods/57440)
-- GitHub Releases：[v1.3.0（ToolRack-1.3.0.zip）](https://github.com/condaThinker/Stardew-Valley-ToolRack/releases/tag/v1.3.0)
+- GitHub Releases：[v1.3.1（ToolRack-1.3.1.zip）](https://github.com/condaThinker/Stardew-Valley-ToolRack/releases/tag/v1.3.1)
 
 游戏内截图和逐项说明见 GitHub 仓库根目录的 README：https://github.com/condaThinker/Stardew-Valley-ToolRack#readme
 
@@ -99,6 +99,7 @@
 
 ## 更新记录
 
+- **v1.3.1**：修复轮盘打开期间角色仍会继续移动、还能改变方向的问题。原因是原版靠 `Game1.activeClickableMenu` 在 `Farmer.MovePosition` 里提前 return 来停住角色，而轮盘不是真正的菜单；现在打开轮盘时会清空移动方向并收住脚步，轮盘打开期间也会拦住本地玩家的位移。
 - **v1.3.0**：轮盘改为原版木质/金色配色；修复轮盘内按住左键拖动工具重排无效；单击 `R` 先选中工具格，已在工具格时再按一次切换下一把工具；长按判定从 0.28 秒缩短到 0.16 秒；轮盘打开期间单人暂停时间并屏蔽移动与工具使用，多人联机不暂停时间。
 - **v1.2.0**：新增工具轮盘：单击快捷键选中当前工具格；长按在屏幕中心打开圆形轮盘轮选工具，悬停有放大与光圈动画、选择音效，松开切换；长按期间可按住左键拖动工具交换轮盘位置，顺序独立保存，切换工具不会改变其他工具在轮盘上的位置。
 - **v1.1.1**：修复原版每天开始 / 读档时 `Game1.fixProblems()` 的丢失工具检测看不到工具栏里的工具，误以为斧头、镐、锄头、水壶（或镰刀）丢失并往镇长家失物招领处补发复制品的问题。现在检测存储物品时会把工具栏里的工具一起算进去；已补发的旧复制品不会自动删除，可自行处理。

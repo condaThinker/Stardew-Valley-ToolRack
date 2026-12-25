@@ -193,8 +193,23 @@ internal static class ToolWheel
         _dragTarget = -1;
         _mouseWasDown = IsLeftMouseDown();
         _phase = Phase.Open;
+        StopLocalPlayer(player);
         Game1.playSound("toolSwap");
         return true;
+    }
+
+    /// <summary>停下本地玩家：清空移动方向并收住脚步/骑乘动画，避免轮盘弹出后角色顺着原方向继续走。</summary>
+    private static void StopLocalPlayer(Farmer player)
+    {
+        try
+        {
+            player.Halt();
+            player.movementDirections.Clear();
+        }
+        catch
+        {
+            // 场景切换等极端情况下玩家状态可能不完整，忽略
+        }
     }
 
     private static void UpdateOpen(ToolRackState st, Farmer player, double now)

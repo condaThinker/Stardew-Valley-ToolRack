@@ -151,6 +151,7 @@ internal static class Program
         CheckPatchMethod(typeof(ToolRack.Patches.MissingToolPatches), "IterateChestsAndStoragePrefix");
         CheckPatchMethod(typeof(ToolRack.Patches.WheelPausePatches), "ShouldTimePassPrefix");
         CheckPatchMethod(typeof(ToolRack.Patches.WheelPausePatches), "UpdateControlInputPrefix");
+        CheckPatchMethod(typeof(ToolRack.Patches.WheelPausePatches), "FarmerMovePositionPrefix");
 
         // ---------- 3b. 工具轮盘与轮盘顺序 ----------
         Console.WriteLine("== tool wheel ==");
@@ -173,6 +174,8 @@ internal static class Program
         Check(typeof(ToolRackState).GetField("OrderDataKey") != null, "ToolRackState.OrderDataKey");
         Check(typeof(Game1).GetMethod("shouldTimePass", new[] { typeof(bool) }) != null, "Game1.shouldTimePass(bool)");
         Check(typeof(Game1).GetMethod("UpdateControlInput", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(Microsoft.Xna.Framework.GameTime) }, null) != null, "Game1.UpdateControlInput(GameTime)");
+        Type? xtileRect = Type.GetType("xTile.Dimensions.Rectangle, xTile");
+        Check(xtileRect != null && typeof(Farmer).GetMethod("MovePosition", new[] { typeof(Microsoft.Xna.Framework.GameTime), xtileRect, typeof(GameLocation) }) != null, "Farmer.MovePosition(GameTime, xTile.Dimensions.Rectangle, GameLocation)");
         Check(typeof(Game1).GetMethod("getMouseX", new[] { typeof(bool) }) != null, "Game1.getMouseX(bool)");
         Check(typeof(Game1).GetMethod("getMouseY", new[] { typeof(bool) }) != null, "Game1.getMouseY(bool)");
         Check(typeof(Game1).GetMethod("getMousePositionRaw", Type.EmptyTypes) != null, "Game1.getMousePositionRaw()");
