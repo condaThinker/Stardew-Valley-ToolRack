@@ -17,3 +17,6 @@ dist/
 
 # Local runtime config
 ToolRack/config.json
+
+# Local design previews
+.preview/

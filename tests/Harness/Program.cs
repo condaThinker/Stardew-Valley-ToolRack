@@ -5,10 +5,13 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewModdingAPI.Utilities;
 using StardewValley;
 using StardewValley.Menus;
 using StardewValley.Tools;
 using ToolRack;
+using ToolRack.Integrations;
 
 namespace Harness;
 
@@ -113,6 +116,30 @@ internal static class Program
             Check(false, "serialize test exception: " + ex);
         }
 
+        // ---------- 2b. GMCM 换键下拉 ----------
+        Console.WriteLine("== GMCM keybind choice ==");
+        try
+        {
+            var choiceCfg = new ModConfig();
+            Check(GmcmIntegration.DescribeKeyChoice(choiceCfg) == "R", "default key choice = R");
+            GmcmIntegration.ApplyKeyChoice(choiceCfg, "T");
+            Check(choiceCfg.SwitchKey.IsBound && GmcmIntegration.DescribeKeyChoice(choiceCfg) == "T", "choose T writes keybind");
+            GmcmIntegration.ApplyKeyChoice(choiceCfg, GmcmIntegration.CustomKeyChoice);
+            Check(GmcmIntegration.DescribeKeyChoice(choiceCfg) == "T", "choosing custom keeps existing key");
+            GmcmIntegration.ApplyKeyChoice(choiceCfg, "NotAKey");
+            Check(GmcmIntegration.DescribeKeyChoice(choiceCfg) == "T", "unknown choice ignored");
+            choiceCfg.SwitchKey = new KeybindList(new Keybind(SButton.LeftShift, SButton.G));
+            Check(GmcmIntegration.DescribeKeyChoice(choiceCfg) == GmcmIntegration.CustomKeyChoice, "combo shows as custom");
+            Check(GmcmIntegration.DescribeKeyChoice(new ModConfig { SwitchKey = KeybindList.Parse("F") }) == "F", "F is a listed choice");
+            Check(typeof(IGenericModConfigMenuApi).GetMethod("AddTextOption") != null, "GMCM API stub has AddTextOption");
+            Check(typeof(IGenericModConfigMenuApi).GetMethod("AddSectionTitle") != null, "GMCM API stub has AddSectionTitle");
+            Check(typeof(IGenericModConfigMenuApi).GetMethod("AddKeybindList") != null, "GMCM API stub keeps AddKeybindList");
+        }
+        catch (Exception ex)
+        {
+            Check(false, "GMCM choice test exception: " + ex);
+        }
+
         // ---------- 3. 补丁目标方法（反射查找；Harmony 本身无法在游戏外自检） ----------
         Console.WriteLine("== patch targets: game ==");
         CheckMethod(typeof(InventoryMenu), "draw", new[] { typeof(Microsoft.Xna.Framework.Graphics.SpriteBatch), typeof(int), typeof(int), typeof(int) },
@@ -166,6 +193,14 @@ internal static class Program
         Check(ToolWheel.HitTest(4, new Vector2(10, 10), 14.14f, 48) == -1, "wheel hit test: dead zone = -1");
         Check(ToolWheel.HitTest(3, new Vector2(0, -100), 100, 48) == 0, "wheel hit test: 3 entries top = 0");
         Check(ToolWheel.RadiusFor(19, 1920, 1080) >= 200f, "wheel radius for 19 tools grows");
+        Check(MathF.Abs(ToolWheel.SlotVisualScale - 0.85f) < 0.0001f, "wheel B slot visual scale = 0.85");
+        Check(MathF.Abs(ToolWheel.SlotRingRatio - 108f / 172f) < 0.0001f, "wheel B slot ring ratio = 108/172");
+        Check(MathF.Abs(ToolWheel.HubRadius(172f) - 43f) < 0.01f, "wheel B hub radius = 43 at 172");
+        Check(MathF.Abs(ToolWheel.PointerRadius(172f) - 64f) < 0.01f, "wheel B pointer radius = 64 at 172");
+        Check(typeof(ToolWheel).GetMethod("DrawBanner", BindingFlags.Static | BindingFlags.NonPublic) != null, "wheel B banner renderer");
+        Check(typeof(ToolWheel).GetMethod("DrawSlotTile", BindingFlags.Static | BindingFlags.NonPublic) != null, "wheel B slot renderer");
+        Check(typeof(ToolWheel).GetMethod("CreatePaperTexture", BindingFlags.Static | BindingFlags.NonPublic) != null, "wheel B paper texture");
+        Check(typeof(ToolWheel).GetMethod("CreateArrowTexture", BindingFlags.Static | BindingFlags.NonPublic) != null, "wheel B pointer texture");
         CheckMethod(typeof(ToolRackState), "GetWheelTools", Type.EmptyTypes, Array.Empty<string>());
         CheckMethod(typeof(ToolRackState), "WheelIndexOf", new[] { typeof(Tool) }, new[] { "tool" });
         CheckMethod(typeof(ToolRackState), "SelectActiveSlot", new[] { typeof(Farmer) }, new[] { "player" });
